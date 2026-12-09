@@ -1,0 +1,1 @@
+active_data.csv adalah dataset aktif yang dibaca dashboard. Untuk analisis faktor lingkungan, tambahkan kolom suhu (Temperature/Suhu), kelembaban (Humidity/Kelembaban), dan PPM jika data tersebut tersedia. Parameter lingkungan hanya untuk analisis pendukung dan tidak masuk TOPSIS. Arti PPM belum ditafsirkan karena model sensor/jenis gas perlu dikonfirmasi.\n

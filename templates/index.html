@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Living Lab • IoT Placement Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ["Inter", "ui-sans-serif", "system-ui"],
+                        mono: ["JetBrains Mono", "monospace"]
+                    },
+                    colors: {
+                        ink: "#07111F",
+                        panel: "#0B1728",
+                        cyanx: "#22D3EE",
+                        mint: "#2DD4BF"
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        * { scrollbar-width: thin; scrollbar-color: #24415c #07111f; }
+        body {
+            background:
+                radial-gradient(circle at 10% 0%, rgba(34,211,238,.10), transparent 28%),
+                radial-gradient(circle at 90% 12%, rgba(45,212,191,.08), transparent 26%),
+                #050B14;
+            color:#e8f1f8;
+            font-family:Inter,ui-sans-serif,system-ui;
+        }
+        .glass {
+            background:linear-gradient(145deg,rgba(15,31,51,.88),rgba(7,18,31,.86));
+            border:1px solid rgba(148,163,184,.13);
+            box-shadow:0 18px 55px rgba(0,0,0,.25);
+            backdrop-filter:blur(16px);
+        }
+        .grid-bg {
+            background-image:linear-gradient(rgba(148,163,184,.045) 1px,transparent 1px),
+                             linear-gradient(90deg,rgba(148,163,184,.045) 1px,transparent 1px);
+            background-size:24px 24px;
+        }
+        .glow { box-shadow:0 0 30px rgba(34,211,238,.10); }
+        .btn {
+            transition:.2s ease;
+        }
+        .btn:hover { transform:translateY(-1px); }
+        .status-optimal { color:#34d399; background:rgba(16,185,129,.10); border-color:rgba(16,185,129,.25); }
+        .status-kurang { color:#fbbf24; background:rgba(245,158,11,.10); border-color:rgba(245,158,11,.25); }
+        .status-tidak { color:#fb7185; background:rgba(244,63,94,.10); border-color:rgba(244,63,94,.25); }
+        .line { border-color:rgba(148,163,184,.12); }
+        .metric-card:hover { transform:translateY(-2px); border-color:rgba(34,211,238,.28); }
+        .metric-card { transition:.2s ease; }
+
+
+        /* Institutional logos */
+        .institution-logos { display:flex; align-items:center; justify-content:flex-end; gap:14px; flex-wrap:wrap; }
+        .institution-logo { height:54px; width:68px; object-fit:contain; display:block; }
+        .institution-logo.undiksha { width:56px; height:56px; }
+        .institution-logo.dago { width:70px; height:54px; }
+        @media (max-width: 640px) {
+            .institution-logos { justify-content:flex-start; gap:10px; }
+            .institution-logo { height:42px; width:54px; }
+            .institution-logo.undiksha { width:44px; height:44px; }
+            .institution-logo.dago { width:56px; height:42px; }
+        }
+
+        /* Responsive fixes for desktop PC, laptop, and browser zoom */
+        html { -webkit-text-size-adjust: 100%; }
+        body { overflow-x: hidden; }
+        .dashboard-container { width: 100%; min-width: 0; }
+        section, header, main, .glass, .grid, .flex { min-width: 0; }
+        canvas { max-width: 100% !important; }
+        #topsisChart { display: block; width: 100% !important; }
+        #resultBody td, #matrixBody td, #dataBody td,
+        #matrixHead th, #dataHead th {
+            white-space: nowrap;
+            padding-left: .65rem;
+            padding-right: .65rem;
+        }
+        table { border-collapse: separate; border-spacing: 0; }
+        @media (min-width: 1280px) {
+            .dashboard-container { max-width: 1680px; }
+            #topsisChart { min-height: 280px; }
+            #resultBody td, #matrixBody td, #dataBody td,
+            #matrixHead th, #dataHead th { font-size: 12px; }
+        }
+        @media (max-width: 900px) {
+            #topsisChart { min-height: 240px; }
+            .chart-panel { min-width: 0; }
+        }
+        @media (max-width: 640px) {
+            #topsisChart { min-height: 220px; }
+            #resultBody td, #matrixBody td, #dataBody td,
+            #matrixHead th, #dataHead th { font-size: 11px; }
+        }
+    /* ===== LIGHT THEME: Living Lab Research Dashboard ===== */
+    :root { color-scheme: light; }
+    html, body {
+        background: #f3f7fc !important;
+        color: #172b4d !important;
+    }
+    body {
+        background:
+          radial-gradient(circle at 5% 0%, rgba(59,130,246,.10), transparent 27%),
+          radial-gradient(circle at 95% 8%, rgba(16,185,129,.09), transparent 25%),
+          #f3f7fc !important;
+        color: #172b4d !important;
+    }
+    * { scrollbar-color: #b8c9dc #edf2f8 !important; }
+    .glass {
+        background: rgba(255,255,255,.96) !important;
+        border: 1px solid #dce6f1 !important;
+        box-shadow: 0 10px 30px rgba(31,61,96,.07) !important;
+        backdrop-filter: none !important;
+    }
+    .grid-bg {
+        background-color: #fff !important;
+        background-image: linear-gradient(rgba(59,130,246,.045) 1px,transparent 1px),
+                          linear-gradient(90deg,rgba(59,130,246,.045) 1px,transparent 1px) !important;
+    }
+    [class*="text-slate-950"], [class*="text-slate-900"], [class*="text-slate-800"],
+    [class*="text-slate-700"], [class*="text-slate-600"] { color:#243b5a !important; }
+    [class*="text-slate-500"], [class*="text-slate-400"] { color:#647995 !important; }
+    [class*="text-white"] { color:#172b4d !important; }
+    [class*="text-cyan-300"], [class*="text-cyan-200"], [class*="text-cyan-100"] { color:#087eae !important; }
+    [class*="text-teal-300"], [class*="text-teal-200"] { color:#0f8c83 !important; }
+    [class*="text-emerald-300"], [class*="text-emerald-200"] { color:#12805c !important; }
+    [class*="text-amber-300"], [class*="text-amber-200"] { color:#a86608 !important; }
+    [class*="text-rose-300"], [class*="text-rose-200"] { color:#c43d59 !important; }
+    [class*="bg-slate-950"], [class*="bg-slate-900"], [class*="bg-slate-800"],
+    [class*="bg-slate-700"] { background-color:#f1f5fa !important; }
+    [class*="border-slate-"] { border-color:#dce6f1 !important; }
+    .line { border-color:#dce6f1 !important; }
+    input, select, textarea {
+        background:#fff !important; color:#203653 !important;
+        border-color:#cbd8e7 !important;
+    }
+    input::placeholder, textarea::placeholder { color:#8799ae !important; }
+    input:focus, select:focus, textarea:focus {
+        outline:none !important; border-color:#4b9be8 !important;
+        box-shadow:0 0 0 3px rgba(59,130,246,.12) !important;
+    }
+    input[type="file"] { color:#526780 !important; }
+    input[type="file"]::file-selector-button {
+        background:#e7f0fb !important; color:#24527f !important;
+        border:0; border-radius:8px; padding:8px 12px; margin-right:12px;
+    }
+    button.btn {
+        background:#e8f1fc !important; color:#1f4f80 !important;
+        border:1px solid #cbdced !important;
+    }
+    button.btn:hover { background:#dceafa !important; }
+    table thead { background:#edf4fb !important; }
+    table th { color:#526b87 !important; border-color:#dce6f1 !important; }
+    table td { color:#314966 !important; border-color:#e5edf5 !important; }
+    table tbody tr:nth-child(even) { background:#f8fbff !important; }
+    table tbody tr:hover { background:#edf5fd !important; }
+    .node-chip, .placement-node, .gateway-node {
+        background:#fff !important; color:#27425f !important;
+        border-color:#cbdced !important;
+        box-shadow:0 8px 20px rgba(39,75,115,.10) !important;
+    }
+    .placement-node { border-color:#8cc9e8 !important; }
+    .gateway-node { border-color:#8fd5b9 !important; }
+    .route-line { opacity:.8; }
+    .status-optimal { color:#08764f !important; background:#e5f7ef !important; border-color:#b9e8d1 !important; }
+    .status-kurang { color:#95600b !important; background:#fff5df !important; border-color:#f1d99d !important; }
+    .status-tidak { color:#b52d4b !important; background:#fff0f2 !important; border-color:#f2c5ce !important; }
+    .metric-card { border-top:3px solid #8bbce9 !important; }
+    .metric-card:nth-child(2) { border-top-color:#63b7b0 !important; }
+    .metric-card:nth-child(3) { border-top-color:#a99ae7 !important; }
+    .metric-card:nth-child(4) { border-top-color:#65c79a !important; }
+    .metric-card:nth-child(5) { border-top-color:#edbd67 !important; }
+    footer { color:#71849c !important; }
+    @media (max-width:640px) {
+        .glass { border-radius:18px !important; }
+    }
+    /* Visual refinement: restrained institutional palette and clearer hierarchy */
+    h1, h2, h3 { letter-spacing: -.025em; }
+    .glass { border-radius: 20px !important; }
+    .metric-card { background: linear-gradient(180deg,#fff 0%,#fbfdff 100%) !important; }
+    .metric-card p:first-child { letter-spacing: .09em; }
+    .btn { border-radius: 10px; font-weight: 650; }
+    .chart-panel, #qosChartGrid > div { background: #fff !important; }
+    #qosChartGrid canvas { width:100% !important; height:190px !important; }
+    #rankingSummary span { display:inline-flex; align-items:center; gap:6px; padding:7px 10px; border-radius:9px; border:1px solid #dce6f1; background:#f8fbff; color:#526780; }
+    .node-chip,.placement-node,.gateway-node { background:#fff !important; color:#27425f !important; }
+    .node-chip { border-color:#d7e4f1 !important; box-shadow:0 5px 14px rgba(39,75,115,.07) !important; }
+    .route-line { background:linear-gradient(90deg,#65a9df,#65c4b0,#75c99d) !important; }
+    table tbody tr { transition:background .15s ease; }
+    @media (max-width:640px) {
+        #qosChartGrid canvas { height:175px !important; }
+    }
+    </style>
+
+</head>
+
+<body class="min-h-screen">
+<div class="dashboard-container max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-5">
+
+    <!-- HEADER -->
+    <header class="glass rounded-3xl px-5 py-4 mb-5 flex flex-col xl:flex-row gap-5 justify-between items-start xl:items-center">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-300 via-cyan-500 to-teal-500 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-xl font-extrabold tracking-tight">Smart IoT Node Placement</h1>
+                    <span class="text-[10px] px-2.5 py-1 rounded-full border border-cyan-400/20 bg-cyan-400/10 text-cyan-300 font-mono">LIVING LAB</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">Monitoring QoS • Statistik • Entropy • TOPSIS • Penempatan Repeater</p>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-4">
+          <div class="institution-logos" aria-label="Logo Living Lab, Undiksha, dan Dago Engineering">
+            <img class="institution-logo" src="{{ url_for('static', filename='images/logo-living-lab.png') }}" alt="Logo Living Lab" title="Living Lab" />
+            <img class="institution-logo undiksha" src="{{ url_for('static', filename='images/logo-undiksha.png') }}" alt="Logo Universitas Pendidikan Ganesha" title="Universitas Pendidikan Ganesha" />
+            <img class="institution-logo dago" src="{{ url_for('static', filename='images/logo-dago-engineering.png') }}" alt="Logo Dago Engineering" title="Dago Engineering" />
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <div class="px-3 py-2 rounded-xl border line bg-slate-900/40">
+                <span class="text-slate-500">Data aktif</span>
+                <b id="headerRows" class="ml-2 text-cyan-300">{{ rows }}</b>
+            </div>
+            <div class="px-3 py-2 rounded-xl border line bg-slate-900/40">
+                <span class="text-slate-500">Grouping</span>
+                <b id="headerGroup" class="ml-2 text-white">{{ group_col or "Belum ada" }}</b>
+            </div>
+            <div class="px-3 py-2 rounded-xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-300">
+                ● Engine siap
+            </div>
+          </div>
+        </div>
+    </header>
+
+    <!-- INPUT -->
+    <section class="glass rounded-3xl p-5 sm:p-6 mb-5 grid-bg">
+        <div class="flex flex-col lg:flex-row lg:items-end gap-5">
+            <div class="flex-1">
+                <p class="text-[10px] uppercase tracking-[.2em] text-cyan-300 font-bold">01 • Data Input</p>
+                <h2 class="text-xl sm:text-2xl font-bold mt-2">Masukkan data eksperimen</h2>
+                <p class="text-sm text-slate-400 mt-1">Bisa dari Google Sheets CSV, CSV, atau XLSX.</p>
+            </div>
+
+            <div class="w-full lg:w-[650px]">
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="sheetUrl" type="url"
+                        value="https://docs.google.com/spreadsheets/d/1WFPElto7bHiHZB6HiKLfNhwn7Idu5BaI0Iu0Mwn-D54/export?format=csv&gid=0"
+                        placeholder="Tempel link Google Sheet di sini..."
+                        class="flex-1 rounded-xl bg-slate-950/70 border line px-4 py-3 text-sm outline-none focus:border-cyan-400/40">
+                    <div class="rounded-xl px-4 py-3 bg-cyan-400/10 border border-cyan-300/20 text-cyan-200 text-sm font-bold whitespace-nowrap">
+                        <span class="dot cyan mr-2"></span>Auto-update aktif
+                    </div>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-2">
+                    Spreadsheet harus dapat diakses sebagai CSV oleh server.
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-5 pt-5 border-t line flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <div class="flex-1 w-full">
+                <input id="fileInput" type="file" accept=".csv,.xlsx,.xls"
+                    class="block w-full text-xs text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white file:px-4 file:py-2.5">
+            </div>
+            <button onclick="uploadFile()" class="btn w-full sm:w-auto rounded-xl px-5 py-3 bg-slate-800 hover:bg-slate-700 border line font-bold text-sm">
+                Upload & Analisis
+            </button>
+        </div>
+        <div id="message" class="hidden mt-4 rounded-xl px-4 py-3 text-sm"></div>
+    </section>
+
+    <!-- ENVIRONMENTAL SUPPORT ANALYSIS -->
+    <section class="glass rounded-3xl p-5 sm:p-6 mb-5">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-4">
+            <div>
+                <p class="text-[10px] uppercase tracking-[.2em] text-teal-300 font-bold">Faktor Lingkungan</p>
+                <h2 class="text-xl font-bold mt-1">Analisis Pendukung Suhu, Kelembaban & PPM</h2>
+                <p class="text-xs text-slate-400 mt-1">Parameter lingkungan dianalisis terpisah dan tidak dimasukkan sebagai kriteria TOPSIS.</p>
+            </div>
+            <span id="environmentAvailability" class="text-xs rounded-xl border line px-3 py-2 text-slate-400">Menunggu data lingkungan</span>
+        </div>
+        <div class="overflow-x-auto rounded-xl border line mb-4">
+            <table class="min-w-full text-left">
+                <thead id="environmentHead" class="bg-slate-950/60"></thead>
+                <tbody id="environmentBody"></tbody>
+            </table>
+        </div>
+        <div class="mb-3">
+            <h3 class="text-sm font-bold">Hubungan deskriptif dengan parameter QoS</h3>
+            <p class="text-[11px] text-slate-500 mt-1">Korelasi Spearman ditampilkan bila data berpasangan mencukupi. Korelasi tidak membuktikan sebab-akibat.</p>
+        </div>
+        <div class="overflow-x-auto rounded-xl border line">
+            <table class="min-w-full text-left">
+                <thead class="bg-slate-950/60">
+                    <tr>
+                        <th class="py-2 px-3 text-[10px] text-slate-500">Lingkungan</th>
+                        <th class="py-2 px-3 text-[10px] text-slate-500">Parameter QoS</th>
+                        <th class="py-2 px-3 text-[10px] text-slate-500">N berpasangan</th>
+                        <th class="py-2 px-3 text-[10px] text-slate-500">Spearman ρ</th>
+                        <th class="py-2 px-3 text-[10px] text-slate-500">p-value</th>
+                    </tr>
+                </thead>
+                <tbody id="environmentCorrelationBody">
+                    <tr><td colspan="5" class="py-5 px-3 text-center text-xs text-slate-500">Belum ada data lingkungan.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p id="environmentNote" class="text-[11px] text-amber-300/90 mt-3"></p>
+    </section>
+
+    <!-- KPI -->
+    <section class="grid grid-cols-2 xl:grid-cols-5 gap-3 mb-5">
+        <div class="glass metric-card rounded-2xl p-4">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500">Sampel</p>
+            <p id="kpiRows" class="text-2xl font-black mt-1">{{ rows }}</p>
+            <p class="text-[11px] text-slate-500">baris aktif</p>
+        </div>
+        <div class="glass metric-card rounded-2xl p-4">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500">Alternatif</p>
+            <p id="kpiConfigs" class="text-2xl font-black mt-1">{{ configs|length }}</p>
+            <p class="text-[11px] text-slate-500">konfigurasi</p>
+        </div>
+        <div class="glass metric-card rounded-2xl p-4">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500">Parameter</p>
+            <p id="kpiSelected" class="text-2xl font-black mt-1">{{ significant|length }}</p>
+            <p class="text-[11px] text-slate-500">lolos statistik</p>
+        </div>
+        <div class="glass metric-card rounded-2xl p-4">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500">Benefit</p>
+            <p class="text-lg font-black mt-2 text-emerald-300">RSSI + TP</p>
+            <p class="text-[11px] text-slate-500">semakin tinggi</p>
+        </div>
+        <div class="glass metric-card rounded-2xl p-4">
+            <p class="text-[10px] uppercase tracking-wider text-slate-500">Cost</p>
+            <p class="text-lg font-black mt-2 text-amber-300">Delay + Jitter + Loss</p>
+            <p class="text-[11px] text-slate-500">semakin rendah</p>
+        </div>
+    </section>
+
+    <!-- PLACEMENT VISUAL -->
+    <section class="glass rounded-3xl p-5 sm:p-6 mb-5">
+        <div class="flex flex-col md:flex-row justify-between md:items-center gap-3 mb-5">
+            <div>
+                <p class="text-[10px] uppercase tracking-[.2em] text-teal-300 font-bold">02 • Placement Model</p>
+                <h2 class="text-xl font-bold mt-1">Penempatan Repeater 1 & Repeater 2</h2>
+                <p class="text-xs text-slate-500 mt-1">Status penempatan dihitung dari skor TOPSIS konfigurasi yang dianalisis.</p>
+            </div>
+            <div class="text-xs text-slate-400 border line rounded-xl px-3 py-2">
+                Alur: Node → R1 → R2 → Gateway
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-[1.2fr_.8fr] gap-5">
+            <div class="rounded-2xl border line bg-slate-950/40 p-5 grid-bg overflow-hidden">
+                <div class="flex items-center justify-between text-[10px] text-slate-500 uppercase tracking-widest mb-6">
+                    <span>Sensor Area</span><span>Gateway</span>
+                </div>
+
+                <div class="relative h-[210px]">
+                    <div class="absolute left-0 top-1/2 -translate-y-1/2 flex flex-col gap-3">
+                        <div class="node-chip"><span class="dot cyan"></span>Node 1</div>
+                        <div class="node-chip"><span class="dot cyan"></span>Node 2</div>
+                        <div class="node-chip"><span class="dot cyan"></span>Node 3</div>
+                    </div>
+
+                    <div class="absolute left-[30%] top-1/2 -translate-y-1/2">
+                        <div class="placement-node" id="r1Visual">
+                            <span class="text-[10px] text-cyan-300">REPEATER</span>
+                            <strong>R1</strong>
+                            <span id="r1State" class="text-[9px] text-slate-500">Analisis</span>
+                        </div>
+                    </div>
+
+                    <div class="absolute left-[62%] top-1/2 -translate-y-1/2">
+                        <div class="placement-node" id="r2Visual">
+                            <span class="text-[10px] text-teal-300">REPEATER</span>
+                            <strong>R2</strong>
+                            <span id="r2State" class="text-[9px] text-slate-500">Analisis</span>
+                        </div>
+                    </div>
+
+                    <div class="absolute right-0 top-1/2 -translate-y-1/2">
+                        <div class="gateway-node">
+                            <span class="text-[10px] text-emerald-300">GATEWAY</span>
+                            <strong>G</strong>
+                            <span class="text-[9px] text-slate-500">ESP32</span>
+                        </div>
+                    </div>
+
+                    <div class="route-line left-[16%] right-[18%] top-1/2"></div>
+                </div>
+            </div>
+
+            <div class="rounded-2xl border line bg-slate-950/30 p-5">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-bold text-sm">Interpretasi Status</h3>
+                    <span class="text-[10px] text-slate-500">Ci*</span>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between rounded-xl border border-emerald-400/15 bg-emerald-400/5 px-3 py-2.5">
+                        <span class="text-xs text-slate-300">≥ 0.80</span>
+                        <span class="text-[10px] font-bold text-emerald-300">OPTIMAL</span>
+                    </div>
+                    <div class="flex items-center justify-between rounded-xl border border-amber-400/15 bg-amber-400/5 px-3 py-2.5">
+                        <span class="text-xs text-slate-300">0.50 – 0.79</span>
+                        <span class="text-[10px] font-bold text-amber-300">KURANG OPTIMAL</span>
+                    </div>
+                    <div class="flex items-center justify-between rounded-xl border border-rose-400/15 bg-rose-400/5 px-3 py-2.5">
+                        <span class="text-xs text-slate-300">&lt; 0.50</span>
+                        <span class="text-[10px] font-bold text-rose-300">TIDAK OPTIMAL</span>
+                    </div>
+                </div>
+
+                <div id="placementSummary" class="mt-4 p-3 rounded-xl border line bg-slate-900/60 text-xs text-slate-400">
+                    Jalankan analisis untuk melihat status penempatan.
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- PHASE 1 / CHART -->
+    <section class="grid xl:grid-cols-5 gap-5 mb-5">
+        <div class="glass rounded-3xl p-5 xl:col-span-2">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <p class="text-[10px] uppercase tracking-wider text-cyan-300 font-bold">03 • Phase 1</p>
+                    <h2 class="font-bold mt-1">Filtering Statistik</h2>
+                </div>
+                <span class="font-mono text-[10px] text-slate-500">α = 0.05</span>
+            </div>
+            <div id="statList" class="space-y-2">
+                {% for t in tests %}
+                <div class="rounded-xl border line bg-slate-900/50 p-3 flex items-center justify-between gap-3">
+                    <div>
+                        <b class="text-xs">{{ t.metric }}</b>
+                        <p class="text-[10px] text-slate-500 mt-1">p-value: {{ "%.4f"|format(t.p_value) if t.p_value is not none else "-" }}</p>
+                    </div>
+                    <span class="text-[9px] px-2 py-1 rounded-full border {{ 'status-optimal' if t.selected else 'status-tidak' }}">
+                        {{ "DIPILIH" if t.selected else t.status.upper() }}
+                    </span>
+                </div>
+                {% endfor %}
+                {% if not tests %}
+                    <div class="text-xs text-slate-500 p-4 border line rounded-xl">Belum ada data QoS.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="glass chart-panel rounded-3xl p-5 xl:col-span-3">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-[10px] uppercase tracking-wider text-teal-300 font-bold">04 • Phase 2</p>
+                    <h2 class="font-bold mt-1">Skor Preferensi TOPSIS (Ci*)</h2>
+                </div>
+                <span class="text-[10px] text-slate-500">Entropy weighting</span>
+            </div>
+            <div class="relative w-full h-[310px] mt-3 min-w-0">
+                <canvas id="topsisChart"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <!-- QOS COMPARISON -->
+    <section class="glass rounded-3xl p-5 sm:p-6 mb-5">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 mb-4">
+            <div>
+                <p class="text-[10px] uppercase tracking-wider text-blue-700 font-bold">05 • Perbandingan QoS</p>
+                <h2 class="font-bold mt-1">Rata-rata Parameter per Kelompok</h2>
+                <p class="text-xs text-slate-500 mt-1">Nilai ditampilkan dalam satuan asli dan dihitung dari seluruh data pada setiap kelompok.</p>
+            </div>
+            <span id="qosGroupLabel" class="text-[11px] rounded-lg px-3 py-2 border line bg-white">Kelompok: -</span>
+        </div>
+        <div id="qosChartGrid" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div class="rounded-xl border line bg-white p-4 text-xs text-slate-500 sm:col-span-2 xl:col-span-3">Grafik akan ditampilkan setelah data berhasil dimuat.</div>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-3">Catatan: skala setiap grafik mengikuti rentang parameternya sendiri. Bandingkan nilai dalam parameter yang sama, bukan antar-grafik.</p>
+    </section>
+
+    <!-- RESULT TABLE -->
+    <section class="glass rounded-3xl p-5 sm:p-6 mb-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
+            <div>
+                <p class="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">06 • Decision</p>
+                <h2 class="font-bold mt-1">Penetapan Penempatan Repeater</h2>
+                <p class="text-xs text-slate-500 mt-1">Hasil ini mengikuti data dan alternatif yang tersedia pada dataset aktif.</p>
+            </div>
+            <button onclick="runAnalysis()" class="btn rounded-xl px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border line text-xs font-bold">
+                ↻ Hitung Ulang
+            </button>
+        </div>
+
+        <div id="rankingSummary" class="flex flex-wrap gap-2 mb-4 text-[11px]" aria-live="polite"></div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="text-[10px] uppercase tracking-wider text-slate-500 border-b line">
+                        <th class="py-3 px-3">Rank</th>
+                        <th class="py-3 px-3">Konfigurasi / Lokasi</th>
+                        <th class="py-3 px-3">Ci*</th>
+                        <th class="py-3 px-3">D+</th>
+                        <th class="py-3 px-3">D-</th>
+                        <th class="py-3 px-3">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="resultBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- ENTROPY + MATRICES -->
+    <section class="grid xl:grid-cols-3 gap-5 mb-5">
+        <div class="glass rounded-3xl p-5">
+            <p class="text-[10px] uppercase tracking-wider text-cyan-300 font-bold">07 • Entropy</p>
+            <h2 class="font-bold mt-1">Bobot Kriteria</h2>
+            <div id="weights" class="mt-4 space-y-2"></div>
+        </div>
+
+        <div class="glass rounded-3xl p-5 xl:col-span-2">
+            <p class="text-[10px] uppercase tracking-wider text-teal-300 font-bold">08 • Decision Matrix</p>
+            <h2 class="font-bold mt-1">Nilai Rata-rata Tiap Alternatif</h2>
+            <div class="overflow-x-auto mt-4">
+                <table class="w-full text-xs">
+                    <thead id="matrixHead"></thead>
+                    <tbody id="matrixBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- DATA PREVIEW -->
+    <section class="glass rounded-3xl p-5 sm:p-6">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">09 • Data</p>
+                <h2 class="font-bold mt-1">Preview Data Aktif</h2>
+            </div>
+            <span id="sourceBadge" class="text-[10px] text-slate-500">Local</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead id="dataHead"></thead>
+                <tbody id="dataBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-600 py-8">
+        Living Lab Undiksha • Smart IoT Node Placement • QoS + Entropy + TOPSIS
+    </footer>
+</div>
+
+<style>
+.node-chip,.placement-node,.gateway-node{position:relative;z-index:3;border:1px solid rgba(148,163,184,.16);background:rgba(10,24,40,.95);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.node-chip{padding:7px 12px;font-size:10px;color:#cbd5e1;display:flex;gap:7px;align-items:center}
+.placement-node{width:92px;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-color:rgba(34,211,238,.25);box-shadow:0 0 25px rgba(34,211,238,.08)}
+.placement-node strong,.gateway-node strong{font-size:26px;line-height:1;margin:3px 0}
+.gateway-node{width:78px;height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-color:rgba(52,211,153,.25)}
+.dot{width:7px;height:7px;border-radius:99px;display:inline-block}.dot.cyan{background:#22d3ee;box-shadow:0 0 10px #22d3ee}
+.route-line{position:absolute;height:2px;background:linear-gradient(90deg,#22d3ee55,#2dd4bf55,#34d39955);z-index:1}
+</style>
+
+<script>
+let chart;
+let qosCharts = [];
+let googleSheetRefreshInProgress = false;
+const GOOGLE_SHEET_REFRESH_INTERVAL_MS = 60 * 1000; // pembaruan berkala setiap 1 menit
+
+function showMessage(text, ok=true) {
+    const el=document.getElementById('message');
+    el.className='mt-4 rounded-xl px-4 py-3 text-sm '+(ok?'border border-emerald-400/20 bg-emerald-400/10 text-emerald-300':'border border-rose-400/20 bg-rose-400/10 text-rose-300');
+    el.textContent=text;
+    el.classList.remove('hidden');
+}
+
+async function loadGoogleSheet() {
+    if (googleSheetRefreshInProgress) return;
+    googleSheetRefreshInProgress = true;
+    const url=document.getElementById('sheetUrl').value.trim();
+    if(!url){ showMessage('Link Google Sheet belum tersedia.',false); googleSheetRefreshInProgress = false; return; }
+    showMessage('Mengambil data Google Sheet secara otomatis...',true);
+    try {
+        const r=await fetch('/api/google-sheet',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+        const d=await r.json();
+        if(!r.ok){ showMessage(d.error||'Gagal mengambil data. Periksa izin akses Google Sheets.',false); return; }
+        const now = new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+        showMessage(`Otomatis diperbarui ${now}: ${d.rows} baris dibaca dari Google Sheets. Pembaruan berikutnya dalam 1 menit.`,true);
+        await refreshAll();
+    } catch (err) {
+        console.error('Google Sheets fetch error:', err);
+        showMessage('Pengambilan otomatis gagal. Dashboard akan mencoba kembali dalam 1 menit. Pastikan server aktif dan Google Sheets dapat diakses sebagai CSV.',false);
+    } finally {
+        googleSheetRefreshInProgress = false;
+    }
+}
+
+async function uploadFile() {
+    const file=document.getElementById('fileInput').files[0];
+    if(!file){ showMessage('Pilih CSV/XLSX terlebih dahulu.',false); return; }
+    const fd=new FormData(); fd.append('file',file);
+    showMessage('Mengunggah dan memproses dataset...',true);
+    const r=await fetch('/api/upload',{method:'POST',body:fd});
+    const d=await r.json();
+    if(!r.ok){ showMessage(d.error||'Upload gagal.',false); return; }
+    showMessage(`Berhasil: ${d.rows} baris aktif.`,true);
+    await refreshAll();
+}
+
+function statusClass(s){
+    if(s==='OPTIMAL') return 'status-optimal';
+    if(s==='KURANG OPTIMAL') return 'status-kurang';
+    return 'status-tidak';
+}
+
+function renderResults(topsis){
+    const body=document.getElementById('resultBody');
+    body.innerHTML='';
+    if(!topsis || !topsis.results || !topsis.results.length){
+        body.innerHTML='<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada hasil TOPSIS. Pastikan Config/alternatif dan parameter QoS tersedia serta ada parameter yang lolos Phase 1.</td></tr>';
+        document.getElementById('placementSummary').textContent='Belum ada hasil penempatan.';
+        document.getElementById('rankingSummary').innerHTML='';
+        return;
+    }
+    topsis.results.forEach((r,i)=>{
+        const tr=document.createElement('tr');
+        tr.className='border-b line hover:bg-white/[.02]';
+        tr.innerHTML=`
+            <td class="py-4 px-3 font-mono font-bold ${i===0?'text-cyan-300':'text-slate-400'}">#${r.rank}</td>
+            <td class="py-4 px-3 font-semibold text-white">${r.config}</td>
+            <td class="py-4 px-3 font-mono text-cyan-300 font-bold">${Number(r.score).toFixed(4)}</td>
+            <td class="py-4 px-3 font-mono text-slate-400">${Number(r.dplus).toFixed(4)}</td>
+            <td class="py-4 px-3 font-mono text-slate-400">${Number(r.dminus).toFixed(4)}</td>
+            <td class="py-4 px-3"><span class="text-[9px] px-2.5 py-1 rounded-full border ${statusClass(r.status)}">${r.status}</span></td>`;
+        body.appendChild(tr);
+    });
+    const counts=topsis.results.reduce((a,r)=>{a[r.status]=(a[r.status]||0)+1;return a;},{});
+    document.getElementById('rankingSummary').innerHTML=[
+        ['OPTIMAL',counts['OPTIMAL']||0,'#12805c'],
+        ['KURANG OPTIMAL',counts['KURANG OPTIMAL']||0,'#a86608'],
+        ['TIDAK OPTIMAL',counts['TIDAK OPTIMAL']||0,'#c43d59']
+    ].map(([label,count,color])=>`<span><b style="color:${color}">${count}</b> ${label}</span>`).join('');
+    const best=topsis.results[0];
+    document.getElementById('placementSummary').innerHTML=
+        `<b class="text-white">${best.config}</b> memperoleh Ci* <b class="text-cyan-300">${best.score.toFixed(4)}</b> dan diklasifikasikan <b class="${best.status==='OPTIMAL'?'text-emerald-300':best.status==='KURANG OPTIMAL'?'text-amber-300':'text-rose-300'}">${best.status}</b>.`;
+    document.getElementById('r1State').textContent=best.config;
+    document.getElementById('r2State').textContent=best.status;
+}
+
+function renderChart(topsis){
+    const canvas=document.getElementById('topsisChart');
+    if(typeof Chart === 'undefined'){
+        showMessage('Grafik tidak dapat dimuat karena Chart.js tidak tersedia. Periksa koneksi internet atau blokir CDN pada PC.', false);
+        return;
+    }
+    const ctx=canvas.getContext('2d');
+    if(chart) chart.destroy();
+    const labels=topsis?.results?.map(x=>x.config)||[];
+    const data=topsis?.results?.map(x=>x.score)||[];
+    chart=new Chart(ctx,{
+        type:'bar',
+        data:{labels,datasets:[{
+            label:'Ci*',
+            data,
+            borderRadius:8,
+            backgroundColor:labels.map((_,i)=>['#3B82F6','#E05252','#22A06B','#8B5CF6'][i%4]),
+            borderWidth:0
+        }]},
+        options:{
+            responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` Ci*: ${Number(c.raw).toFixed(4)} • ${c.raw>=0.8?'OPTIMAL':c.raw>=0.5?'KURANG OPTIMAL':'TIDAK OPTIMAL'}`}}},
+            scales:{
+                x:{grid:{display:false},ticks:{color:'#526b87',font:{size:10}}},
+                y:{beginAtZero:true,max:1,grid:{color:'rgba(71,105,145,.13)'},ticks:{color:'#526b87',font:{size:10}}}
+            }
+        }
+    });
+}
+
+function renderStats(tests){
+    const el=document.getElementById('statList'); el.innerHTML='';
+    if(!tests?.length){el.innerHTML='<div class="text-xs text-slate-500 p-4 border line rounded-xl">Belum ada data QoS.</div>';return;}
+    tests.forEach(t=>{
+        const p=t.p_value===null||t.p_value===undefined?'-':Number(t.p_value).toFixed(4);
+        el.innerHTML+=`<div class="rounded-xl border line bg-slate-900/50 p-3 flex items-center justify-between gap-3">
+            <div><b class="text-xs">${t.metric}</b><p class="text-[10px] text-slate-500 mt-1">${t.test||'-'} • p-value: ${p}</p></div>
+            <span class="text-[9px] px-2 py-1 rounded-full border ${t.selected?'status-optimal':'status-tidak'}">${t.selected?'DIPILIH':(t.status||'TIDAK TERSEDIA').toUpperCase()}</span>
+        </div>`;
+    });
+}
+
+function renderWeights(topsis){
+    const el=document.getElementById('weights'); el.innerHTML='';
+    if(!topsis?.weights){el.innerHTML='<div class="text-xs text-slate-500">Bobot belum tersedia.</div>';return;}
+    Object.entries(topsis.weights).forEach(([k,v])=>{
+        el.innerHTML+=`<div class="flex items-center justify-between rounded-xl border line bg-slate-900/50 px-3 py-2.5"><span class="text-xs text-slate-300">${k}</span><b class="font-mono text-xs text-cyan-300">${Number(v).toFixed(4)}</b></div>`;
+    });
+}
+
+function renderMatrix(topsis){
+    const head=document.getElementById('matrixHead'), body=document.getElementById('matrixBody');
+    head.innerHTML='';body.innerHTML='';
+    if(!topsis?.decision?.length) return;
+    const keys=Object.keys(topsis.decision[0]);
+    head.innerHTML='<tr>'+keys.map(k=>`<th class="text-left py-2 px-2 text-[10px] text-slate-500">${k}</th>`).join('')+'</tr>';
+    body.innerHTML=topsis.decision.map(r=>'<tr class="border-t line">'+keys.map(k=>`<td class="py-2 px-2 font-mono text-[10px] text-slate-300">${typeof r[k]==='number'?Number(r[k]).toFixed(3):r[k]}</td>`).join('')+'</tr>').join('');
+}
+
+function renderEnvironment(env){
+    const availability=document.getElementById('environmentAvailability');
+    const head=document.getElementById('environmentHead');
+    const body=document.getElementById('environmentBody');
+    const corrBody=document.getElementById('environmentCorrelationBody');
+    const note=document.getElementById('environmentNote');
+    const labels={Temperature:'Suhu (°C)',Humidity:'Kelembaban (% RH)',PPM:'PPM (satuan sensor)'};
+    if(!env || !env.available || !env.available.length){
+        availability.textContent='Data lingkungan belum tersedia';
+        head.innerHTML='';
+        body.innerHTML='<tr><td class="py-5 px-3 text-xs text-slate-500">Tambahkan kolom Temperature/Suhu, Humidity/Kelembaban, dan/atau PPM pada CSV atau Google Sheets.</td></tr>';
+        corrBody.innerHTML='<tr><td colspan="5" class="py-5 px-3 text-center text-xs text-slate-500">Belum ada data berpasangan untuk dianalisis.</td></tr>';
+        note.textContent=env?.note||'';
+        return;
+    }
+    availability.textContent='Terdeteksi: '+env.available.map(x=>labels[x]||x).join(' • ');
+    const summaries=env.summaries||[];
+    const columns=['group','samples',...env.available];
+    head.innerHTML='<tr>'+columns.map(k=>'<th class="py-2 px-3 text-[10px] text-slate-500 whitespace-nowrap">'+(k==='group'?(env.group_col||'Kelompok'):k==='samples'?'Jumlah sampel':(labels[k]||k))+'</th>').join('')+'</tr>';
+    body.innerHTML=summaries.length?summaries.map(row=>'<tr class="border-t line">'+columns.map(k=>{
+        const value=row[k];
+        return '<td class="py-2 px-3 text-xs text-slate-300 whitespace-nowrap">'+(value===null||value===undefined?'-':(typeof value==='number'?value.toFixed(3):String(value)))+'</td>';
+    }).join('')+'</tr>').join(''):'<tr><td colspan="'+columns.length+'" class="py-5 px-3 text-xs text-slate-500">Kolom lingkungan tersedia, tetapi pengelompokan konfigurasi belum dapat ditentukan.</td></tr>';
+    const associations=(env.associations||[]).filter(x=>env.available.includes(x.environment));
+    corrBody.innerHTML=associations.length?associations.map(row=>'<tr class="border-t line">'+
+        '<td class="py-2 px-3 text-xs text-slate-300">'+(labels[row.environment]||row.environment)+'</td>'+
+        '<td class="py-2 px-3 text-xs text-slate-300">'+row.qos+'</td>'+
+        '<td class="py-2 px-3 text-xs font-mono text-slate-400">'+row.n+'</td>'+
+        '<td class="py-2 px-3 text-xs font-mono text-cyan-300">'+(row.spearman_rho===null?'-':Number(row.spearman_rho).toFixed(4))+'</td>'+
+        '<td class="py-2 px-3 text-xs font-mono text-slate-400">'+(row.p_value===null?'-':Number(row.p_value).toFixed(6))+'</td>'+
+        '</tr>').join(''):'<tr><td colspan="5" class="py-5 px-3 text-center text-xs text-slate-500">Tidak ada pasangan data yang cukup untuk korelasi.</td></tr>';
+    note.textContent=env.note||'';
+}
+
+function renderQoSCharts(summary){
+    const grid=document.getElementById('qosChartGrid');
+    if(typeof Chart === 'undefined'){
+        grid.innerHTML='<div class="rounded-xl border line bg-white p-4 text-xs text-slate-500 sm:col-span-2 xl:col-span-3">Pustaka grafik belum tersedia. Periksa koneksi internet untuk memuat Chart.js.</div>';
+        return;
+    }
+    const groupLabel=document.getElementById('qosGroupLabel');
+    qosCharts.forEach(c=>c.destroy());
+    qosCharts=[];
+    const metrics=[
+        {key:'RSSI',label:'RSSI',unit:'dBm',color:'#3B82F6'},
+        {key:'Throughput',label:'Throughput',unit:'kbps',color:'#E05252'},
+        {key:'Delay',label:'Delay',unit:'ms',color:'#22A06B'},
+        {key:'Jitter',label:'Jitter',unit:'ms',color:'#8B5CF6'},
+        {key:'Packet Loss',label:'Packet Loss',unit:'%',color:'#3B82F6'},
+        {key:'LQI',label:'LQI',unit:'',color:'#E05252'}
+    ];
+    const groups=summary?.groups||[];
+    const available=metrics.filter(m=>(summary?.metrics||[]).includes(m.key));
+    groupLabel.textContent='Kelompok: '+(summary?.group_col||'-');
+    if(!groups.length||!available.length){
+        grid.innerHTML='<div class="rounded-xl border line bg-white p-4 text-xs text-slate-500 sm:col-span-2 xl:col-span-3">Perbandingan belum tersedia. Pastikan kolom kelompok dan parameter QoS terisi.</div>';
+        return;
+    }
+    grid.innerHTML=available.map((m,i)=>`<article class="rounded-xl border line bg-white p-4 min-w-0">
+        <div class="flex items-start justify-between gap-2"><div><h3 class="text-sm font-bold text-slate-800">${m.label}</h3><p class="text-[10px] text-slate-500 mt-1">Rata-rata (${m.unit||'indeks'})</p></div><span class="w-2.5 h-2.5 rounded-full mt-1" style="background:${m.color}"></span></div>
+        <div class="h-[190px] mt-2"><canvas id="qosChart${i}"></canvas></div>
+    </article>`).join('');
+    available.forEach((m,i)=>{
+        const values=groups.map(g=>g[m.key]===null||g[m.key]===undefined?null:Number(g[m.key]));
+        const ctx=document.getElementById(`qosChart${i}`).getContext('2d');
+        qosCharts.push(new Chart(ctx,{
+            type:'bar',
+            data:{labels:groups.map(g=>g.group),datasets:[{data:values,backgroundColor:m.color+'CC',borderRadius:6,maxBarThickness:34}]},
+            options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw===null?'-':Number(c.raw).toLocaleString('id-ID',{maximumFractionDigits:3})} ${m.unit}`}}},
+                scales:{x:{beginAtZero:false,grid:{color:'#edf2f7'},ticks:{color:'#647995',font:{size:10}}},y:{grid:{display:false},ticks:{color:'#526780',font:{size:10}}}}
+            }
+        }));
+    });
+}
+
+function renderData(d){
+    renderEnvironment(d.environment);
+    renderQoSCharts(d.qos_summary);
+    document.getElementById('kpiRows').textContent=Number(d.rows||0).toLocaleString('id-ID');
+    document.getElementById('headerRows').textContent=d.rows;
+    document.getElementById('kpiConfigs').textContent=new Set((d.preview||[]).map(x=>x.Config??x.Node??x['Link ID']).filter(x=>x!=null)).size || '-';
+    const source=d.source||{};
+    document.getElementById('sourceBadge').textContent=(source.kind||'local')+(source.value?' • '+source.value:'');
+    if(!d.preview?.length)return;
+    const keys=Object.keys(d.preview[0]);
+    document.getElementById('dataHead').innerHTML='<tr>'+keys.map(k=>`<th class="text-left py-2 px-2 text-[10px] text-slate-500 whitespace-nowrap">${k}</th>`).join('')+'</tr>';
+    document.getElementById('dataBody').innerHTML=d.preview.slice(-25).reverse().map(r=>'<tr class="border-t line">'+keys.map(k=>`<td class="py-2 px-2 text-[10px] text-slate-400 whitespace-nowrap">${r[k]??'-'}</td>`).join('')+'</tr>').join('');
+}
+
+async function runAnalysis(){
+    try {
+        const r=await fetch('/api/analyze',{method:'POST'});
+        const d=await r.json();
+        if(!r.ok){showMessage(d.error||'Analisis gagal. Periksa terminal Flask.',false);return;}
+        renderStats(d.tests);
+        renderResults(d.topsis);
+        renderChart(d.topsis);
+        renderWeights(d.topsis);
+        renderMatrix(d.topsis);
+        document.getElementById('kpiSelected').textContent=d.selected?.length||0;
+        document.getElementById('headerGroup').textContent=d.group_col||'Belum ada';
+        if(d.message){showMessage(d.message, false);}
+    } catch (err) {
+        console.error('TOPSIS analysis error:', err);
+        showMessage('Gagal memuat hasil TOPSIS. Buka F12 > Console dan periksa terminal server.', false);
+    }
+}
+
+async function refreshAll(){
+    const d=await (await fetch('/api/data')).json();
+    renderData(d);
+    await runAnalysis();
+}
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+    // Ambil data saat dashboard dibuka, lalu ulangi otomatis setiap 1 menit.
+    const sheetInput = document.getElementById('sheetUrl');
+    if (sheetInput && sheetInput.value.trim()) {
+        await loadGoogleSheet();
+        window.setInterval(() => loadGoogleSheet(), GOOGLE_SHEET_REFRESH_INTERVAL_MS);
+    } else {
+        await refreshAll();
+    }
+});
+</script>
+</body>
+</html>
